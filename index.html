@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>مبيعات ملابس الأطفال</title>
 <style>
 :root{--ink:#17252a;--mut:#5b6b70;--line:#dde5e6;--bg:#f3f6f6;--card:#fff;--pri:#0f6b62;--pri2:#e3f1ef;--dark:#0d3b38;--bad:#b3261e;--badbg:#fdecea;--warn:#8a5300;--warnbg:#fff3dc;--good:#1c6b34;--goodbg:#e5f4e9;--infobg:#e6eefb;--info:#24549b;color-scheme:light}
@@ -175,7 +175,8 @@ function applyAction(db, action, d, now) {
 // ===== الربط مع Google Sheets =====
 var SHEET_ID = '1CkSHHNtxSV4sGka8tmyDxAnjpybGwbjhK0wjsNtZmZE';
 var PASSWORD = '__PASSWORD__';
-var P_NAME = 'المنتجات', S_NAME = 'المبيعات', M_NAME = 'حركة المخزون', VERSION = 2;
+var OPEN = true; // نسخة تجريبية مفتوحة لكل من لديه الرابط. اجعلها false ليطلب التطبيق كلمة المرور
+var P_NAME = 'المنتجات', S_NAME = 'المبيعات', M_NAME = 'حركة المخزون', VERSION = 3;
 var P_COLS = [['id', 'الرمز'], ['model', 'الموديل'], ['qty', 'القطع'], ['usd', 'قبل الشحن $'], ['ship', 'تحميل الشحن $'], ['cost', 'الكلفة دينار'], ['price', 'سعر البيع دينار'], ['note', 'ملاحظة'], ['left', 'المتبقي']];
 var S_COLS = [['line', 'رقم السطر'], ['inv', 'الفاتورة'], ['date', 'التاريخ'], ['pid', 'رمز الموديل'], ['model', 'الموديل'], ['size', 'القياس'], ['qty', 'الكمية'], ['price', 'سعر البيع'], ['total', 'الإجمالي'], ['cost', 'كلفة القطعة'], ['profit', 'الربح'], ['customer', 'الزبون'], ['phone', 'الهاتف'], ['address', 'العنوان'], ['delivery', 'توصيل على المحل'], ['status', 'الحالة'], ['note', 'ملاحظة'], ['created', 'وقت التسجيل'], ['uid', 'رقم العملية'], ['kind', 'النوع']];
 var M_COLS = [['date', 'التاريخ'], ['type', 'الحركة'], ['pid', 'رمز الموديل'], ['model', 'الموديل'], ['qty', 'العدد'], ['cost', 'كلفة القطعة'], ['note', 'ملاحظة'], ['created', 'وقت التسجيل'], ['uid', 'رقم العملية']];
@@ -186,14 +187,14 @@ function doPost(e) {
   var out, lock = LockService.getScriptLock();
   try {
     var req = JSON.parse(e.postData.contents);
-    if (PASSWORD.length < 8 || req.password !== PASSWORD) throw new Error('كلمة المرور غير صحيحة');
+    if ((!OPEN || req.action === 'check') && (PASSWORD.length < 8 || req.password !== PASSWORD)) throw new Error('كلمة المرور غير صحيحة');
     lock.waitLock(20000);
     var book = SpreadsheetApp.openById(SHEET_ID);
     var ps = tab(book, P_NAME, P_COLS), ss = tab(book, S_NAME, S_COLS), ms = tab(book, M_NAME, M_COLS);
     if (ps.getLastRow() < 2) addRows(ps, P_COLS, SEED);
     var db = { products: rows(ps, P_COLS), sales: rows(ss, S_COLS), moves: rows(ms, M_COLS) };
     db.products.forEach(function (p) { if (!p.id) { p.id = 'P' + (1000 + p._row); ps.getRange(p._row, 1).setValue(p.id); } });
-    if (req.action !== 'load') {
+    if (req.action !== 'load' && req.action !== 'check') {
       var now = Utilities.formatDate(new Date(), 'Asia/Baghdad', 'yyyy-MM-dd HH:mm');
       var ch = applyAction(db, req.action, req.data, now);
       addRows(ps, P_COLS, ch.addProducts); addRows(ss, S_COLS, ch.addSales); addRows(ms, M_COLS, ch.addMoves);
@@ -203,7 +204,7 @@ function doPost(e) {
       saveLeft(ps, db);
     }
     db.products.concat(db.sales, db.moves).forEach(function (r) { delete r._row; });
-    out = { ok: true, v: VERSION, db: db };
+    out = { ok: true, v: VERSION, open: OPEN, db: db };
   } catch (err) { out = { ok: false, error: err.message }; }
   finally { lock.releaseLock(); }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
@@ -371,7 +372,6 @@ function applyAction(db, action, d, now) {
   return ch;
 }
 
-var SEED=[{"id": "P001", "model": "1631 SNOOK", "qty": 5, "usd": 7.9, "ship": 0.4815, "cost": 13997, "price": 20000, "note": "", "left": 5}, {"id": "P002", "model": "SİSTER BROTHER", "qty": 10, "usd": 10.5, "ship": 0.4815, "cost": 18339, "price": 26000, "note": "", "left": 10}, {"id": "P003", "model": "F1421 CUPS", "qty": 10, "usd": 11.2, "ship": 0.4815, "cost": 19508, "price": 28000, "note": "", "left": 10}, {"id": "P004", "model": "BALENCİAGA", "qty": 12, "usd": 10.2, "ship": 0.4815, "cost": 17838, "price": 25000, "note": "", "left": 12}, {"id": "P005", "model": "8135 KİDSROOM", "qty": 6, "usd": 9.4, "ship": 0.4815, "cost": 16502, "price": 24000, "note": "", "left": 6}, {"id": "P006", "model": "8906 KİDSROOM", "qty": 6, "usd": 12.4, "ship": 0.4815, "cost": 21512, "price": 31000, "note": "", "left": 6}, {"id": "P007", "model": "8554 KİSROOM", "qty": 6, "usd": 12.3, "ship": 0.4815, "cost": 21345, "price": 30000, "note": "", "left": 6}, {"id": "P008", "model": "C 00458 SET", "qty": 12, "usd": 17.2, "ship": 0.4815, "cost": 29528, "price": 42000, "note": "", "left": 12}, {"id": "P009", "model": "402 COOL STAR", "qty": 12, "usd": 8.5, "ship": 0.4815, "cost": 14999, "price": 21000, "note": "", "left": 12}, {"id": "P010", "model": "251483 TOMMY CLOTHE", "qty": 20, "usd": 8.9, "ship": 0.4815, "cost": 15667, "price": 22000, "note": "", "left": 20}, {"id": "P011", "model": "FS 155 RORO", "qty": 5, "usd": 6.5, "ship": 0.4815, "cost": 11659, "price": 17000, "note": "", "left": 5}, {"id": "P012", "model": "1436 SUGAR", "qty": 4, "usd": 10.65, "ship": 0.4815, "cost": 18590, "price": 27000, "note": "", "left": 4}, {"id": "P013", "model": "24821 TOMMY", "qty": 12, "usd": 7.0, "ship": 0.4815, "cost": 12494, "price": 18000, "note": "", "left": 12}, {"id": "P014", "model": "28823 SNOOK", "qty": 5, "usd": 7.5, "ship": 0.4815, "cost": 13329, "price": 19000, "note": "", "left": 5}, {"id": "P015", "model": "0270 UNİCORN", "qty": 5, "usd": 9.0, "ship": 0.4815, "cost": 15834, "price": 23000, "note": "", "left": 5}, {"id": "P016", "model": "20914 ZARA SET", "qty": 5, "usd": 8.2, "ship": 0.4815, "cost": 14498, "price": 21000, "note": "", "left": 5}, {"id": "P017", "model": "C0143 ZARA CLOTHE", "qty": 5, "usd": 9.5, "ship": 0.4815, "cost": 16669, "price": 24000, "note": "", "left": 5}, {"id": "P018", "model": "7178 SNOOK", "qty": 5, "usd": 12.3, "ship": 0.4815, "cost": 21345, "price": 30000, "note": "", "left": 5}, {"id": "P019", "model": "71129 BOY BOY", "qty": 10, "usd": 8.5, "ship": 0.4815, "cost": 14999, "price": 21000, "note": "", "left": 10}, {"id": "P020", "model": "71214 PİNEAPPLE", "qty": 5, "usd": 6.5, "ship": 0.4815, "cost": 11659, "price": 17000, "note": "", "left": 5}, {"id": "P021", "model": "BAM BAM PİNK SET", "qty": 5, "usd": 12.5, "ship": 0.4815, "cost": 21679, "price": 31000, "note": "", "left": 5}, {"id": "P022", "model": "HUGO SET", "qty": 12, "usd": 8.5, "ship": 0.4815, "cost": 14999, "price": 21000, "note": "", "left": 12}, {"id": "P023", "model": "2685 BAM BAM", "qty": 10, "usd": 14.95, "ship": 0.4815, "cost": 25771, "price": 37000, "note": "", "left": 10}, {"id": "P024", "model": "6385 BOY BOY", "qty": 10, "usd": 11.5, "ship": 0.4815, "cost": 20009, "price": 29000, "note": "", "left": 10}, {"id": "P025", "model": "8918 KİDSROOM", "qty": 6, "usd": 13.5, "ship": 0.4815, "cost": 23349, "price": 33000, "note": "", "left": 6}, {"id": "P026", "model": "7011 WİKİBOO", "qty": 5, "usd": 10.0, "ship": 0.4815, "cost": 17504, "price": 25000, "note": "", "left": 5}, {"id": "P027", "model": "GIRL SET", "qty": 10, "usd": 12.0, "ship": 0.4815, "cost": 20844, "price": 30000, "note": "", "left": 10}, {"id": "P028", "model": "TOMMY SET", "qty": 12, "usd": 11.5, "ship": 0.4815, "cost": 20009, "price": 29000, "note": "", "left": 12}, {"id": "P029", "model": "POLO SET", "qty": 12, "usd": 11.5, "ship": 0.4815, "cost": 20009, "price": 29000, "note": "", "left": 12}, {"id": "P030", "model": "3023 NIKE SET", "qty": 18, "usd": 13.5, "ship": 0.4815, "cost": 23349, "price": 33000, "note": "", "left": 18}, {"id": "P031", "model": "MÜSLİN SET", "qty": 10, "usd": 10.5, "ship": 0.4815, "cost": 18339, "price": 26000, "note": "", "left": 10}];
 (function(){
 'use strict';
 var $=function(s,r){return(r||document).querySelector(s)},$$=function(s,r){return[].slice.call((r||document).querySelectorAll(s))};
@@ -380,24 +380,22 @@ var N=function(n){return Math.round(n).toLocaleString('en-US')},U=function(n){re
 var store={get:function(k){try{return JSON.parse(localStorage.getItem('kids.'+k))}catch(e){return null}},set:function(k,v){try{localStorage.setItem('kids.'+k,JSON.stringify(v))}catch(e){}}};
 var day=function(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)};
 var today=function(){return day(new Date())},ago=function(n){var d=new Date();d.setDate(d.getDate()-n);return day(d)};
-var cfg=store.get('cfg'),db={products:[],sales:[],moves:[]},view='dash',busy=false,loaded=false,lastErr='',open=false;
-var VER=2,uid=function(){return Date.now().toString(36)+Math.random().toString(36).slice(2,9)};
+// رابط الربط المدمج: يتصل التطبيق به مباشرة
+var DEF={url:'https://script.google.com/macros/s/AKfycbweA_VbvWTPwd_2SynFFbOjPleEoCA2KOj6srtaVVNFPMcE0evglI4K0tmsK0WBKB7d/exec',password:''};
+var cfg=store.get('cfg')||DEF,demo=false,db={products:[],sales:[],moves:[]},view='dash',busy=false,loaded=false,lastErr='',open=false;
+var VER=3,uid=function(){return Date.now().toString(36)+Math.random().toString(36).slice(2,9)};
 var range={k:'month',from:'',to:''},find='',sfind='',sstat='',cart=[],form=blank();
 function blank(){return{uid:uid(),date:today(),status:ST.done,customer:'',phone:'',address:'',delivery:'',note:''}}
 function toast(t,bad){var e=$('#toast');e.textContent=t;e.className=bad?'bad':'';e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){e.hidden=true},bad?7000:3200)}
 
-/* الاتصال: غوغل شيت، أو تجربة محلية قبل الربط */
+/* الاتصال بغوغل شيت */
 function call(action,data,c){
   c=c||cfg;
-  if(!c)return new Promise(function(ok){
-    var d=store.get('demo')||{products:JSON.parse(JSON.stringify(SEED)),sales:[]};d.moves=d.moves||[];
-    if(action!=='load'){applyAction(d,action,data,new Date().toLocaleString('sv').slice(0,16));store.set('demo',d)}
-    ok(d)});
   var ctl=new AbortController(),t=setTimeout(function(){ctl.abort()},45000);
   return fetch(c.url,{method:'POST',body:JSON.stringify({password:c.password,action:action,data:data}),signal:ctl.signal})
    .then(function(r){return r.text()},function(){throw new Error('تعذر الاتصال بغوغل شيت. تأكد من الإنترنت ومن أن النشر متاح لـ Anyone')})
    .then(function(t){var j;try{j=JSON.parse(t)}catch(e){throw new Error('الرابط لا يعيد بيانات التطبيق. تأكد من رابط النشر الذي ينتهي بـ /exec')}
-     if(!j.ok)throw new Error(j.error);if(j.v!==VER)throw new Error('كود الربط في غوغل قديم. من صفحة الربط انسخ الكود الجديد والصقه في Apps Script ثم انشر إصداراً جديداً');return j.db}).finally(function(){clearTimeout(t)});
+     if(!j.ok)throw new Error(j.error);if(j.v!==VER)throw new Error('كود الربط في غوغل قديم. من صفحة الربط انسخ الكود الجديد والصقه في Apps Script ثم انشر إصداراً جديداً');demo=!!j.open;return j.db}).finally(function(){clearTimeout(t)});
 }
 function send(action,data,msg){
   if(busy)return Promise.resolve(false);busy=true;$$('[data-busy]').forEach(function(b){b.disabled=true});
@@ -467,19 +465,19 @@ V.stock=function(){return'<div class="head"><h2>المخزون</h2><button class
 
 V.set=function(){
   var c=cfg||{};
-  if(cfg&&!open)return'<div class="head"><h2>الربط مع غوغل شيت</h2></div><form class="card" id="lock" style="max-width:420px"><h3>هذه الصفحة مقفلة</h3>'+(lastErr?'<p class="err">'+esc(lastErr)+'</p>':'')+'<label>كلمة مرور التطبيق<input type="password" id="lpw" autocomplete="current-password"></label><p class="err" id="serr" role="alert" hidden></p><button class="btn p" style="margin-top:10px">فتح</button></form>';
-  return'<div class="head"><h2>الربط مع غوغل شيت</h2>'+(cfg?'<button class="btn d" id="off">فصل هذا الجهاز</button>':'')+'</div>'+
-  (cfg?'<p>هذا الجهاز مربوط'+(lastErr?'، لكن آخر محاولة تحميل فشلت: <span class="err">'+esc(lastErr)+'</span>':' والبيانات تُحفظ في غوغل شيت.')+'</p>':'')+
+  if(!open&&!lastErr)return'<div class="head"><h2>الربط مع غوغل شيت</h2></div><form class="card" id="lock" style="max-width:420px"><h3>هذه الصفحة مقفلة</h3>'+'<label>كلمة مرور التطبيق<input type="password" id="lpw" autocomplete="current-password"></label><p class="err" id="serr" role="alert" hidden></p><button class="btn p" style="margin-top:10px">فتح</button></form>';
+  return'<div class="head"><h2>الربط مع غوغل شيت</h2>'+(cfg!==DEF?'<button class="btn" id="off">العودة إلى الرابط الأصلي</button>':'')+'</div>'+
+  (lastErr?'<p class="err">'+esc(lastErr)+'</p>':'<p>التطبيق متصل والبيانات تُحفظ في غوغل شيت.</p>')+
   '<section class="card" style="max-width:820px"><ol><li><label>اختر كلمة مرور للتطبيق (8 أحرف أو أكثر، ولا تستعمل كلمة مرور حسابك)<input type="password" id="pw" autocomplete="new-password" value="'+esc(c.password||'')+'"></label><button class="btn" id="copy" style="margin-top:8px">نسخ كود الربط</button></li>'+
   '<li>افتح <a href="https://docs.google.com/spreadsheets/d/1CkSHHNtxSV4sGka8tmyDxAnjpybGwbjhK0wjsNtZmZE/edit" target="_blank" rel="noopener">ملف غوغل شيت</a>، ثم <bdi dir="ltr">Extensions → Apps Script</bdi>. امسح الموجود والصق الكود واحفظ.</li>'+
   '<li>اضغط <bdi dir="ltr">Deploy → New deployment → Web app</bdi>، واختر <bdi dir="ltr"><b>Execute as: Me</b></bdi> و <bdi dir="ltr"><b>Who has access: Anyone</b></bdi>، ثم Deploy ووافق على الصلاحيات. الكود محمي بكلمة المرور التي اخترتها.</li>'+
-  '<li><label>انسخ رابط Web app الذي ينتهي بـ /exec والصقه هنا<input id="url" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec" value="'+esc(c.url||'')+'"></label></li><li>من زر Share (مشاركة) في الشيت اجعل الوصول <b>Restricted (مقيّد)</b>، حتى لا يرى أسماء الزبائن وهواتفهم كل من لديه رابط الملف. لن يتأثر عمل التطبيق.</li></ol><p class="err" id="serr" role="alert" hidden></p><button class="btn p" id="link">اختبار الربط وحفظه</button><p class="mut">عند أول ربط تُنشأ أوراق «المنتجات» و«المبيعات» و«حركة المخزون» وتُضاف الموديلات الـ31. فواتير التجربة لا تُنقل. لجهاز ثانٍ أدخل كلمة المرور والرابط نفسيهما. وتُحفظ كلمة المرور في هذا المتصفح، فلا تربط جهازاً مشتركاً.</p></section>'};
+  '<li><label>انسخ رابط Web app الذي ينتهي بـ /exec والصقه هنا<input id="url" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec" value="'+esc(c.url||'')+'"></label></li><li>من زر Share (مشاركة) في الشيت اجعل الوصول <b>Restricted (مقيّد)</b>، حتى لا يرى أسماء الزبائن وهواتفهم كل من لديه رابط الملف. لن يتأثر عمل التطبيق.</li></ol><p class="err" id="serr" role="alert" hidden></p><button class="btn p" id="link">اختبار الربط وحفظه</button><p class="mut">عند أول ربط تُنشأ أوراق «المنتجات» و«المبيعات» و«حركة المخزون» وتُضاف الموديلات الـ31. النسخة الحالية تجريبية ومفتوحة: من يفتح التطبيق يستطيع التسجيل والحذف.</p></section>'};
 
 function draw(){
   $$('nav [data-go]').forEach(function(b){if(b.dataset.go===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
-  $('#conn').textContent=!cfg?'وضع التجربة':lastErr?'غير متصل':'متصل بغوغل شيت';
-  var top=!cfg&&view!=='set'?'<div class="note"><span><b>وضع التجربة:</b> ما تسجله الآن يبقى في هذا المتصفح فقط ولا يصل إلى غوغل شيت.</span><button class="btn s" data-go="set">ربط غوغل شيت</button></div>':'';
-  if(cfg&&lastErr&&view!=='set'){$('#main').innerHTML='<div class="card"><h3>تعذر تحميل البيانات</h3><p class="err">'+esc(lastErr)+'</p><button class="btn p" id="retry">إعادة المحاولة</button> <button class="btn" data-go="set">إعدادات الربط</button></div>';return}
+  $('#conn').textContent=lastErr?'غير متصل':!loaded?'جارٍ الاتصال…':demo?'نسخة تجريبية، متصل':'متصل بغوغل شيت';
+  var top=demo&&view==='sell'?'<div class="note"><span><b>نسخة تجريبية مشتركة:</b> لا تكتب أسماء أو أرقام هواتف حقيقية، فكل من يفتح التطبيق يراها.</span></div>':'';
+  if(lastErr&&view!=='set'){$('#main').innerHTML='<div class="card"><h3>تعذر تحميل البيانات</h3><p class="err">'+esc(lastErr)+'</p><button class="btn p" id="retry">إعادة المحاولة</button> <button class="btn" data-go="set">إعدادات الربط</button></div>';return}
   $('#main').innerHTML=loaded||view==='set'?top+V[view]():'<p class="empty">جارٍ تحميل البيانات…</p>'}
 
 /* النوافذ */
@@ -521,8 +519,8 @@ document.addEventListener('click',function(e){
   else if(t.id==='retry'){loaded=false;lastErr='';draw();refresh()}
   else if(t.id==='copy'){var pw=$('#pw').value;if(pw.length<8)return serr('كلمة المرور يجب أن تكون 8 أحرف أو أكثر');serr('');var code=$('#gs').textContent.replace("'__PASSWORD__'",function(){return JSON.stringify(pw)});copy(code)}
   else if(t.id==='link'){var c2={url:$('#url').value.trim(),password:$('#pw').value};if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(c2.url)&&!/^http:\/\/localhost[:/]/.test(c2.url))return serr('الرابط يجب أن يبدأ بـ https://script.google.com وينتهي بـ /exec');
-    t.disabled=true;t.textContent='جارٍ الاختبار…';call('load',null,c2).then(function(r){cfg=c2;store.set('cfg',cfg);db=r;loaded=true;lastErr='';cart=[];form=blank();view='dash';draw();toast('تم الربط بغوغل شيت')},function(er){t.disabled=false;t.textContent='اختبار الربط وحفظه';serr(er.message)})}
-  else if(t.id==='off'){cfg=null;store.set('cfg',null);cart=[];lastErr='';refresh();toast('فُصل هذا الجهاز. بيانات غوغل شيت باقية كما هي')}
+    t.disabled=true;t.textContent='جارٍ الاختبار…';call('check',null,c2).then(function(r){cfg=demo?{url:c2.url,password:''}:c2;store.set('cfg',cfg);db=r;loaded=true;lastErr='';cart=[];form=blank();view='dash';draw();toast('تم الربط بغوغل شيت')},function(er){t.disabled=false;t.textContent='اختبار الربط وحفظه';serr(er.message)})}
+  else if(t.id==='off'){cfg=DEF;store.set('cfg',null);cart=[];lastErr='';loaded=false;draw();refresh();toast('عاد التطبيق إلى الرابط الأصلي')}
 });
 function serr(m){var e=$('#serr');e.textContent=m;e.hidden=!m}
 function copy(s){var done=function(){toast('نُسخ الكود. الصقه في Apps Script')};var old=function(){var a=document.createElement('textarea');a.value=s;document.body.appendChild(a);a.select();var ok=document.execCommand('copy');a.remove();ok?done():toast('تعذر النسخ',true)};
@@ -534,7 +532,7 @@ document.addEventListener('input',function(e){var t=e.target,d=t.dataset;
   else if(d.f){form[d.f]=d.f==='delivery'?dig(t.value):t.value;if(d.f==='delivery')$('#tot').innerHTML=totals()}
   else if(d.p&&['usd','ship','rate'].indexOf(d.p)>=0){var c=(+dig(pv('usd').value)+ +dig(pv('ship').value))*+dig(pv('rate').value);if(c>0){pv('cost').value=Math.round(c);if(!dlg.dataset.pid)pv('price').value=suggest(c)}}
   if(d.p)avg()});
-document.addEventListener('submit',function(e){if(e.target.id!=='lock')return;e.preventDefault();if($('#lpw').value===cfg.password){open=true;draw()}else{$('#lpw').value='';serr('كلمة المرور غير صحيحة')}});
+document.addEventListener('submit',function(e){if(e.target.id!=='lock')return;e.preventDefault();var b=$('#lock button');b.disabled=true;call('check',null,{url:cfg.url,password:$('#lpw').value}).then(function(){open=true;draw()},function(er){b.disabled=false;$('#lpw').value='';serr(er.message)})});
 document.addEventListener('change',function(e){var t=e.target;if(t.id==='sstat'){sstat=t.value;$('#slist').innerHTML=slist()}else if(t.dataset.r){range[t.dataset.r]=t.value;draw()}});
 var tip=$('#tip');function showTip(e){var t=e.target.closest&&e.target.closest('[data-tip]');if(!t){tip.hidden=true;return}tip.textContent=t.dataset.tip;tip.hidden=false;var r=t.getBoundingClientRect(),x=e.clientX||r.left,y=e.clientY||r.top;tip.style.left=Math.max(6,Math.min(innerWidth-tip.offsetWidth-6,x+12))+'px';tip.style.top=Math.max(6,y-tip.offsetHeight-12)+'px'}
 document.addEventListener('pointermove',showTip);document.addEventListener('focusin',showTip);
