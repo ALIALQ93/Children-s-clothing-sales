@@ -476,9 +476,8 @@ V.set=function(){
 function draw(){
   $$('nav [data-go]').forEach(function(b){if(b.dataset.go===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   $('#conn').textContent=lastErr?'غير متصل':!loaded?'جارٍ الاتصال…':demo?'نسخة تجريبية، متصل':'متصل بغوغل شيت';
-  var top=demo&&view==='sell'?'<div class="note"><span><b>نسخة تجريبية مشتركة:</b> لا تكتب أسماء أو أرقام هواتف حقيقية، فكل من يفتح التطبيق يراها.</span></div>':'';
   if(lastErr&&view!=='set'){$('#main').innerHTML='<div class="card"><h3>تعذر تحميل البيانات</h3><p class="err">'+esc(lastErr)+'</p><button class="btn p" id="retry">إعادة المحاولة</button> <button class="btn" data-go="set">إعدادات الربط</button></div>';return}
-  $('#main').innerHTML=loaded||view==='set'?top+V[view]():'<p class="empty">جارٍ تحميل البيانات…</p>'}
+  $('#main').innerHTML=loaded||view==='set'?V[view]():'<p class="empty">جارٍ تحميل البيانات…</p>'}
 
 /* النوافذ */
 var dlg=$('#dlg');
